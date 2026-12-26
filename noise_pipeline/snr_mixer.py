@@ -1,5 +1,5 @@
 """
-Mathematical RMS Energy & Dynamic SNR Audio Overlay Engine
+Mixes noise into speech at a chosen signal-to-noise ratio (SNR)
 """
 
 import os
@@ -7,15 +7,17 @@ import random
 import numpy as np
 import soundfile as sf
 
+
 def calculate_rms(audio_arr: np.ndarray) -> float:
     """Calculates Root-Mean-Square (RMS) amplitude of audio array."""
     if len(audio_arr) == 0:
         return 0.0
-    return float(np.sqrt(np.mean(audio_arr ** 2)))
+    return float(np.sqrt(np.mean(audio_arr**2)))
+
 
 def mix_audio_snr(clean_arr: np.ndarray, noise_arr: np.ndarray, target_snr_db: float) -> np.ndarray:
     """
-    Overlays noise onto clean speech at a specific Signal-to-Noise Ratio (SNR) in dB.
+    Mixes noise into speech at the given SNR in dB, measured over the whole clip.
     Formula: SNR_dB = 20 * log10(RMS_speech / RMS_noise)
     => Required Noise Scale Factor = RMS_speech / (10^(SNR/20) * RMS_noise)
     """
@@ -41,16 +43,19 @@ def mix_audio_snr(clean_arr: np.ndarray, noise_arr: np.ndarray, target_snr_db: f
     scaled_noise = noise_arr * scale_factor
     mixed = clean_arr + scaled_noise
 
-    # Peak normalize to 0.95 to eliminate any potential digital clipping
+    # The sum can exceed full scale, which would clip in PCM_16.
     peak = np.max(np.abs(mixed))
     if peak > 0:
         mixed = (mixed / peak) * 0.95
 
     return mixed
 
-def overlay_noise(clean_path: str, noise_path: str, output_path: str, snr_gain: int = 10, sr: int = 16000):
+
+def overlay_noise(
+    clean_path: str, noise_path: str, output_path: str, snr_gain: int = 10, sr: int = 16000
+):
     """
-    Overlays background noise onto clean voice audio using high-precision NumPy/Soundfile.
+    Reads a clean clip and a noise file, mixes them and writes the result.
     """
     clean_data, clean_sr = sf.read(clean_path)
     noise_data, noise_sr = sf.read(noise_path)
@@ -61,6 +66,6 @@ def overlay_noise(clean_path: str, noise_path: str, output_path: str, snr_gain: 
         noise_data = np.mean(noise_data, axis=1)
 
     augmented = mix_audio_snr(clean_data, noise_data, target_snr_db=float(snr_gain))
-    
+
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     sf.write(output_path, augmented, sr, subtype="PCM_16", format="WAV")
