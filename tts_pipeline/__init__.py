@@ -1,5 +1,5 @@
 """
-TTS Pipeline Package for Synthetic Voice Generation
+Synthetic voice clips made with edge-tts
 """
 
 from .voices_config import VOICE_PROFILES, SPEED_RATES, PITCH_ADJUSTMENTS, VOLUME_GAINS_DB
@@ -11,5 +11,5 @@ __all__ = [
     "PITCH_ADJUSTMENTS",
     "VOLUME_GAINS_DB",
     "process_and_enforce_one_second_wav",
-    "generate_single_tts_clip"
+    "generate_single_tts_clip",
 ]

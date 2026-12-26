@@ -1,74 +1,32 @@
-# Voice Data Engineering & Acoustic Augmentation Suite
+# KWS audio data engine
 
-A specialized, production-ready audio data engineering pipeline for **Keyword-Spotting (KWS) Machine Learning models**. Built strictly adhering to the **Data Engineering & Collection Tooling Lead Specification**.
-
----
-
-## 🌟 Architecture Overview
+Python scripts that build a training dataset for a keyword-spotting (KWS) model. The keyword is "Hey Nexus". They make synthetic speech clips with [edge-tts](https://github.com/rany2/edge-tts), mix noise into them, and write a catalogue of the result.
 
 ```
-                          ┌────────────────────────┐
-                          │   words_config.json    │
-                          └───────────┬────────────┘
-                                      ▼
-                        [ tts_pipeline/ ]
-             (Edge-TTS, 10+ Voices, Pitch/Rate Matrix)
-                                      │
-                                      ▼
-                      [ dataset/synthetic/ ]
-                                      │
-                                      ▼
-                       [ noise_pipeline/ ]
-             (Dynamic SNR Mixing: Clean, 15dB, 10dB, 5dB)
-             (Noise Banks: Claps, Fan Hum, Room Chatter)
-                                      │
-                                      ▼
-                     [ dataset/final_train/ for ML Lead ]
+words_config.json
+      |
+tts_pipeline/      synthetic clips: 12 voices, 5 speeds, 5 pitches, 3 volumes
+      |
+dataset/synthetic/
+      |
+noise_pipeline/    four versions of each clip: clean, 15 dB, 10 dB and 5 dB SNR
+      |
+dataset/final_train/
 ```
 
----
+## What is in the dataset
 
-## 📂 Project Structure
+The repo includes the audio, so a clone is large. `dataset/final_train/train_catalog.csv` lists 4,404 clips, which are 1,101 source clips in four versions each:
 
-```
-Voice-data-collector/
-│
-├── 🗣️ tts_pipeline/                     # Synthetic Voice Generation Package (Sprint 2)
-│   ├── __init__.py
-│   ├── voices_config.py                 # Vocal profiles, pitch, speed, and volume matrix
-│   ├── tts_engine.py                    # Edge-TTS streamer, audio trimming & 1.0s normalization
-│   └── generate_synthetic_data.py       # Batch orchestrator & CLI parser
-│
-├── 🔊 noise_pipeline/                   # Noise Merging & Augmentation Package (Sprint 3)
-│   ├── __init__.py
-│   ├── snr_mixer.py                     # RMS energy calculation & Dynamic SNR mixing engine
-│   ├── download_noise_banks.py          # Acoustic noise generator & downloader (claps, fan, chatter)
-│   └── augment_dataset.py               # Dataset scanner, batch 4-way augmentor & packager
-│
-├── 📂 dataset/                          # Audio Datasets & Catalogs
-│   ├── synthetic/                       # 16 kHz 1.0s Mono synthetic TTS samples
-│   ├── noise_banks/                     # Acoustic noise banks (fan, chatter, claps, knocks)
-│   └── final_train/                     # Balanced, 4-way augmented dataset for ML training
-│       ├── trigger_word/
-│       ├── negative_word/rhyming/
-│       ├── negative_word/general/
-│       └── train_catalog.csv
-│
-├── words_config.json                    # Target keyword, rhyming, and negative vocabulary config
-├── generate_synthetic_data.py           # Convenience root CLI runner for TTS
-├── download_noise_banks.py              # Convenience root CLI runner for Noise Banks
-├── augment_dataset.py                   # Convenience root CLI runner for Noise Augmentation
-├── test_pipeline.py                     # Automated test suite (pytest)
-├── metadata.db                          # SQLite catalog database
-├── dataset_catalog.csv                  # Raw dataset CSV catalog
-└── requirements.txt                     # Project dependencies
-```
+| Category | Clips |
+| :--- | ---: |
+| Keyword | 2,392 |
+| Similar-sounding words | 1,008 |
+| Other words and phrases | 1,004 |
 
----
+Of the 1,101 source clips, 1,099 are synthetic. The other two are filed under speaker names. No model has been trained or measured in this repo, so there is no evidence yet of how well the dataset works for real voices.
 
-## 🚀 Execution Guide
-
-### 1. Installation
+## Install
 
 ```bash
 python -m venv .venv
@@ -76,54 +34,66 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
----
-
-### 2. Synthetic TTS Generation (`tts_pipeline`)
-
-Generate diverse synthetic vocal profiles across pitch, rate, and volume variations:
+## 1. Make the synthetic clips
 
 ```bash
-# Preview plan without generating files
+# Show the plan without creating anything
 python -m tts_pipeline.generate_synthetic_data --dry-run
 
-# Generate 1,500 keyword samples + 1,000 rhyming/negative samples
-python -m tts_pipeline.generate_synthetic_data --trigger-count 1500 --other-count 1000 --concurrency 10
+python -m tts_pipeline.generate_synthetic_data --trigger-count 500 --rhyme-count 250 --negative-count 250
 ```
 
-- **Voice Profiles**: 10+ distinct voices in `tts_pipeline/voices_config.py` (Indian English, Hindi, US, UK, AU, CA, Male & Female).
-- **Matrix Variations**: 5 speed rates (0.75x–1.25x), 5 pitch adjustments (-15Hz to +20Hz), 3 volume levels (-6dB, 0dB, +4dB).
-- **Auto-trimming**: Strictly enforces **1.0-second 16 kHz Mono WAV** files with centered speech.
+This needs an internet connection, because edge-tts uses Microsoft's online voices. The voices are Indian English, Hindi, US, UK, Australian and Canadian, listed in `tts_pipeline/voices_config.py`.
 
----
+Every clip is 1 second of 16 kHz mono WAV with the speech in the middle. Speech longer than 1 second loses its start and end.
 
-### 3. Noise Augmentation & Packaging (`noise_pipeline`)
+## 2. Make the noise files
 
-#### Step A: Generate Acoustic Noise Banks
 ```bash
 python -m noise_pipeline.download_noise_banks
 ```
-Generates 16 kHz noise profiles in `dataset/noise_banks/`:
-- Low Noise: Fan hum & motor airflow
-- Medium Noise: Room background chatter & keyboard typing
-- High Noise / Impulse: Sudden hand claps (for the **"Clap" Test**) & desk/door knocks
 
-#### Step B: Run Dynamic SNR Augmentation
+Despite the name, this downloads nothing. It generates a fan hum, hand claps, door knocks, white noise and a "room chatter" file made of steady tones, hiss and keyboard-like clicks. None of them are recordings.
+
+## 3. Mix and package
+
 ```bash
+python -m noise_pipeline.augment_dataset --dry-run
 python -m noise_pipeline.augment_dataset
 ```
-Generates **4 variations per clean recording** at exact Signal-to-Noise Ratios:
-1. **Clean Sample (Original)**: 100% clean voice.
-2. **Low Noise (15 dB SNR)**: Subtle background fan hum.
-3. **Medium Noise (10 dB SNR)**: Ambient room chatter / typing.
-4. **High Noise / Impulse (5 dB SNR)**: Sudden transient claps or knocks mixed in.
 
-Outputs the final training dataset into `dataset/final_train/` with `dataset/final_train/train_catalog.csv` and SQLite table `final_train_catalog`.
+| Version | Noise | SNR |
+| :--- | :--- | :--- |
+| `_clean` | none | |
+| `_fan_15db` | fan hum | 15 dB |
+| `_chatter_10db` | room chatter | 10 dB |
+| `_impulse_5db` | claps or knocks, picked at random | 5 dB |
 
----
+The SNR is measured over the whole clip, including its silence. The clips go to `dataset/final_train/`, listed in `train_catalog.csv` and in the `final_train_catalog` table of `metadata.db`.
 
-## 🧪 Testing
+## Known problems
 
-Run the automated test suite:
+- `word_spoken` in `train_catalog.csv` holds only the first word of a phrase, so "Hey Nexus" is listed as `hey`. Use `category` for labels.
+- 28 of the keyword clips say "suraksha", an earlier keyword.
+- Each 5 dB clip gets a random second of a 10-second noise file, and fewer than half of those seconds contain a clap or knock. The rest get only the hiss between them.
+- Running step 3 again adds rows to `final_train_catalog` without removing the old ones. The CSV is rewritten each time, so trust the CSV.
+- `download_and_organize_dataset.py` doesn't download anything yet. Running it replaces `dataset_catalog.csv` with an empty file that has only a header.
+
+## Tests
+
 ```bash
 pytest -v
 ```
+
+They check the 1-second format, the fan and clap generators, and that a mixed clip has the SNR it was asked for. They don't contact edge-tts or run the full pipelines.
+
+## Files
+
+| Path | What it is |
+| :--- | :--- |
+| `words_config.json` | the keyword, similar words and other words |
+| `tts_pipeline/` | synthetic clips |
+| `noise_pipeline/` | noise files, mixing and packaging |
+| `generate_synthetic_data.py`, `download_noise_banks.py`, `augment_dataset.py` | shortcuts for the three steps |
+| `dataset/` | the audio and the training catalogue |
+| `dataset_catalog.csv`, `metadata.db` | catalogue of the source clips |

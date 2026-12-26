@@ -22,6 +22,7 @@ DATASET_DIR = os.path.join(os.path.dirname(__file__), "dataset")
 CSV_PATH = os.path.join(os.path.dirname(__file__), "dataset_catalog.csv")
 SQLITE_PATH = os.path.join(os.path.dirname(__file__), "metadata.db")
 
+
 def init_sqlite_db():
     conn = sqlite3.connect(SQLITE_PATH)
     cursor = conn.cursor()
@@ -40,26 +41,28 @@ def init_sqlite_db():
     conn.commit()
     return conn
 
+
 def sanitize_name(name):
-    return re.sub(r'[^a-z0-9]', '_', str(name).lower())
+    return re.sub(r"[^a-z0-9]", "_", str(name).lower())
+
 
 def organize_sample_record(record, conn, csv_writer):
-    speaker = sanitize_name(record.get('name', 'anonymous'))
-    word = sanitize_name(record.get('targetword', 'word'))
-    category = record.get('category', 'Trigger Word')
-    has_noise = record.get('hasbackgroundnoise', False)
-    env_str = 'noisy_environment' if has_noise else 'silent_room'
-    env_tag = 'noisy' if has_noise else 'silent'
-    audio_url = record.get('audiourl', '')
-    duration_ms = record.get('durationMs', 1000)
-    created_at = record.get('createdAT', '')
-    file_id = record.get('id', re.sub(r'[^a-z0-9]', '', f"{speaker}_{word}_{created_at}"))
+    speaker = sanitize_name(record.get("name", "anonymous"))
+    word = sanitize_name(record.get("targetword", "word"))
+    category = record.get("category", "Trigger Word")
+    has_noise = record.get("hasbackgroundnoise", False)
+    env_str = "noisy_environment" if has_noise else "silent_room"
+    env_tag = "noisy" if has_noise else "silent"
+    audio_url = record.get("audiourl", "")
+    duration_ms = record.get("durationMs", 1000)
+    created_at = record.get("createdAT", "")
+    file_id = record.get("id", re.sub(r"[^a-z0-9]", "", f"{speaker}_{word}_{created_at}"))
 
     # Map category to folder structure
-    if category == 'Trigger Word':
+    if category == "Trigger Word":
         folder_path = os.path.join(DATASET_DIR, "trigger_word", speaker)
         cat_tag = "trigger_word"
-    elif category == 'Rhyming Word':
+    elif category == "Rhyming Word":
         folder_path = os.path.join(DATASET_DIR, "negative_word", "rhyming", speaker)
         cat_tag = "rhyming_word"
     else:
@@ -82,18 +85,22 @@ def organize_sample_record(record, conn, csv_writer):
             print(f"Download failed for {audio_url}: {e}")
 
     # Write to CSV
-    csv_writer.writerow([
-        file_id, relative_path, speaker, word, cat_tag, env_str, duration_ms, created_at
-    ])
+    csv_writer.writerow(
+        [file_id, relative_path, speaker, word, cat_tag, env_str, duration_ms, created_at]
+    )
 
     # Write to SQLite
     cursor = conn.cursor()
-    cursor.execute("""
+    cursor.execute(
+        """
         INSERT OR REPLACE INTO dataset_catalog 
         (file_id, file_path, speaker_name, word_spoken, category, environment, duration_ms, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """, (file_id, relative_path, speaker, word, cat_tag, env_str, duration_ms, created_at))
+    """,
+        (file_id, relative_path, speaker, word, cat_tag, env_str, duration_ms, created_at),
+    )
     conn.commit()
+
 
 def main():
     print("=" * 60)
@@ -103,12 +110,20 @@ def main():
     os.makedirs(DATASET_DIR, exist_ok=True)
     conn = init_sqlite_db()
 
-    csv_file = open(CSV_PATH, 'w', newline='', encoding='utf-8')
+    csv_file = open(CSV_PATH, "w", newline="", encoding="utf-8")
     csv_writer = csv.writer(csv_file)
-    csv_writer.writerow([
-        "file_id", "file_path", "speaker_name", "word_spoken", 
-        "category", "environment", "duration_ms", "created_at"
-    ])
+    csv_writer.writerow(
+        [
+            "file_id",
+            "file_path",
+            "speaker_name",
+            "word_spoken",
+            "category",
+            "environment",
+            "duration_ms",
+            "created_at",
+        ]
+    )
 
     print(f"Output Directory: {DATASET_DIR}")
     print(f"CSV Catalog:     {CSV_PATH}")
@@ -117,6 +132,7 @@ def main():
     csv_file.close()
     conn.close()
     print("\nDataset preparation script ready.")
+
 
 if __name__ == "__main__":
     main()

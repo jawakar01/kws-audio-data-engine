@@ -1,5 +1,5 @@
 """
-Vocal Profiles, Speed, Pitch, and Volume Matrices for Synthetic TTS
+Voices, speeds, pitches and volumes used for the synthetic clips
 """
 
 VOICE_PROFILES = [
@@ -18,9 +18,9 @@ VOICE_PROFILES = [
     {"id": "en-GB-RyanNeural", "gender": "male", "accent": "uk_english"},
     # Global Accents
     {"id": "en-AU-NatashaNeural", "gender": "female", "accent": "australian"},
-    {"id": "en-CA-LiamNeural", "gender": "male", "accent": "canadian"}
+    {"id": "en-CA-LiamNeural", "gender": "male", "accent": "canadian"},
 ]
 
-SPEED_RATES = ["-25%", "-10%", "+0%", "+10%", "+25%"] # 0.75x, 0.90x, 1.0x, 1.10x, 1.25x
+SPEED_RATES = ["-25%", "-10%", "+0%", "+10%", "+25%"]
 PITCH_ADJUSTMENTS = ["-15Hz", "-5Hz", "+0Hz", "+10Hz", "+20Hz"]
-VOLUME_GAINS_DB = [-6.0, 0.0, 4.0] # dB gains applied in post-processing
+VOLUME_GAINS_DB = [-6.0, 0.0, 4.0]

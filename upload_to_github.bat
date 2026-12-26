@@ -9,7 +9,7 @@ set GIT_CMD=git
 echo [1/3] Checking current branch and staging changes...
 %GIT_CMD% branch -M main
 %GIT_CMD% add .
-%GIT_CMD% commit -m "feat: complete KWS synthetic voice generation and dynamic SNR noise augmentation pipelines" >nul 2>&1
+%GIT_CMD% commit -m "update pipelines and dataset" >nul 2>&1
 
 echo [2/3] Setting remote repository URL...
 %GIT_CMD% remote set-url origin https://github.com/jawakar01/kws-audio-data-engine.git
